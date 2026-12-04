@@ -2054,6 +2054,7 @@ footer{background:#000;border-top:1px solid rgba(212,175,55,.1);padding:72px 24p
       <div class="guarantee-item">Données strictement confidentielles</div>
     </div>
     <button class="form-submit" type="button" onclick="openStripe(event)"><span>R&#233;v&#233;ler Mon Dossier</span><span class="arr">→</span></button>
+    <p id="dossier-payment-status" role="status" aria-live="polite" style="color:#E8CC7A;text-align:center;line-height:1.55"></p>
     <p class="form-legal">Vos informations sont utilisées exclusivement pour l'élaboration de votre lecture.<br>Aucune donnée n'est partagée ou revendue.</p>
   </form>
 </div>
@@ -2361,6 +2362,9 @@ async function openStripe(e) {
 
   // Feedback bouton
   const btn = document.querySelector('.form-submit');
+  if (btn.disabled) return;
+  const status = document.getElementById('dossier-payment-status');
+  status.textContent = '';
   const originalHTML = btn.innerHTML;
   btn.innerHTML = '<span>Calcul en cours…</span>';
   btn.disabled = true;
@@ -2379,16 +2383,19 @@ async function openStripe(e) {
       headers: {'Content-Type':'application/json'},
       body: JSON.stringify(payload)
     });
-    if(!response.ok) console.warn('SOULSCRIPT — erreur function:', response.status);
-  } catch(err) {
-    console.warn('SOULSCRIPT — erreur réseau:', err);
+    if (!response.ok) throw new Error('Dossier indisponible');
+    const result = await response.json();
+    if (result?.success !== true || result?.emailAccepted !== true) {
+      throw new Error('Envoi du dossier non confirmé');
+    }
+    window.location.assign('https://buy.stripe.com/8x2dR80sM7RXdlB2WT5AQ00');
+  } catch {
+    status.textContent = 'Votre dossier n’a pas pu être préparé pour le moment. Aucun paiement n’a été lancé. Réessayez dans quelques instants.';
+  } finally {
+    btn.innerHTML = originalHTML;
+    btn.disabled = false;
+    btn.style.opacity = '';
   }
-
-  btn.innerHTML = originalHTML;
-  btn.disabled = false;
-  btn.style.opacity = '';
-
-  window.open('https://buy.stripe.com/8x2dR80sM7RXdlB2WT5AQ00', '_blank', 'noopener,noreferrer');
 }
 
 /* FORMULAIRE CONTACT -- mailto link */

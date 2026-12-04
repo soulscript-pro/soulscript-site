@@ -273,21 +273,29 @@ exports.handler = async function(event) {
 
     const resendRes = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { "Authorization": `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      headers: { "Authorization": `Bearer ${process.env.SOULSCRIPT_NATAL_RESEND_API_KEY || process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: "SOULSCRIPT <onboarding@resend.dev>",
+        from: "SOULSCRIPT <noreply@soulscript.pro>",
         to: ["soulscript.officiel@outlook.com"],
         subject: `✦ SOULSCRIPT — Nouveau dossier : ${nom}`,
         html
       })
     });
 
-    if (!resendRes.ok) console.error("Resend error:", await resendRes.text());
+    const receipt = resendRes.ok ? await resendRes.json().catch(() => null) : null;
+    if (typeof receipt?.id !== "string" || !receipt.id.trim()) {
+      console.error("Resend did not confirm acceptance, HTTP status:", resendRes.status);
+      return {
+        statusCode: 502,
+        headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" },
+        body: JSON.stringify({ success: false, error: "Envoi du dossier non confirmé" })
+      };
+    }
 
     return {
       statusCode: 200,
       headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" },
-      body: JSON.stringify({ success: true })
+      body: JSON.stringify({ success: true, emailAccepted: true })
     };
 
   } catch (err) {
