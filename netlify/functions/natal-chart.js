@@ -282,12 +282,20 @@ exports.handler = async function(event) {
       })
     });
 
-    if (!resendRes.ok) console.error("Resend error:", await resendRes.text());
+    const receipt = resendRes.ok ? await resendRes.json().catch(() => null) : null;
+    if (typeof receipt?.id !== "string" || !receipt.id.trim()) {
+      console.error("Resend did not confirm acceptance, HTTP status:", resendRes.status);
+      return {
+        statusCode: 502,
+        headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" },
+        body: JSON.stringify({ success: false, error: "Envoi du dossier non confirmé" })
+      };
+    }
 
     return {
       statusCode: 200,
       headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" },
-      body: JSON.stringify({ success: true })
+      body: JSON.stringify({ success: true, emailAccepted: true })
     };
 
   } catch (err) {
