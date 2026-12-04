@@ -338,7 +338,20 @@ footer{background:#000;border-top:1px solid rgba(212,175,55,.07);padding:56px 24
 
 /* ── ANIMATIONS ── */
 @keyframes fadeUp{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
-
+/* ── INTRO OFFRE ── */
+.origine-intro{width:100%;max-width:640px;margin:0 auto;padding:104px 28px 36px;text-align:center;}
+#loader.out ~ #origine .origine-intro{animation:fadeUp 1.2s .4s both;}
+@media(prefers-reduced-motion:reduce){#loader.out ~ #origine .origine-intro{animation:none;}}
+.oi-tagline{display:flex;align-items:center;justify-content:center;gap:14px;font-family:'Cormorant SC',serif;font-size:13px;letter-spacing:6px;color:var(--gold);text-transform:uppercase;text-shadow:0 0 30px rgba(212,175,55,.25);margin-bottom:18px;}
+.oi-tagline::before,.oi-tagline::after{content:'';display:block;width:36px;height:1px;flex-shrink:0;background:linear-gradient(to right,transparent,var(--gold-b));}
+.oi-tagline::after{background:linear-gradient(to left,transparent,var(--gold-b));}
+.oi-offer{font-family:'Cormorant Garamond',serif;font-size:clamp(17px,2.2vw,20px);font-style:italic;color:var(--text);line-height:1.75;letter-spacing:.3px;}
+@media(max-width:768px){
+  .origine-intro{padding:80px 22px 22px;}
+  .oi-tagline{font-size:11px;letter-spacing:4px;gap:10px;margin-bottom:14px;}
+  .oi-tagline::before,.oi-tagline::after{width:22px;}
+  .oi-offer{font-size:17px;line-height:1.65;}
+}
 /* ── MOBILE ── */
 @media(max-width:768px){
   nav{padding:14px 18px;}
@@ -1610,7 +1623,12 @@ footer{background:#000;border-top:1px solid rgba(212,175,55,.1);padding:72px 24p
 </div>
 
 <!-- ════ I — ORIGINE (lion seul) ════ -->
+    
 <div class="chapter" id="origine">
+    <div class="origine-intro">
+    <p class="oi-tagline">Votre âme est déjà écrite</p>
+    <p class="oi-offer">Une lecture astrologique personnalisée de votre thème natal pour éclairer vos schémas répétitifs, livrée dans un dossier PDF.</p>
+    </div>
   <div class="chapter-img"><img src="images/origine.webp" alt="Origine"></div>
   <div class="chapter-text" data-idx="0">
     <div class="ch-rule"><div class="ch-rule-diamond"></div></div>
