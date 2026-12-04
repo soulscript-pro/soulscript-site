@@ -275,7 +275,7 @@ exports.handler = async function(event) {
       method: "POST",
       headers: { "Authorization": `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: "SOULSCRIPT <onboarding@resend.dev>",
+        from: "SOULSCRIPT <noreply@soulscript.pro>",
         to: ["soulscript.officiel@outlook.com"],
         subject: `✦ SOULSCRIPT — Nouveau dossier : ${nom}`,
         html
