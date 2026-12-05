@@ -283,7 +283,7 @@ function buildPersonaHTML(persona, spec) {
   }).join("");
   return `<p style="font-size:13px;color:#D7D0C4">${d}/${m}/${y} à ${h}:${mi}:${s} (heure locale du lieu de naissance) · Signes entiers</p>
   <table style="width:100%;border-collapse:collapse">${rows}</table>
-  <p style="font-size:12px;color:#B49E64;margin-top:18px">Aspects internes · orbes provisoires</p>
+  <p style="font-size:12px;color:#B49E64;margin-top:18px">Aspects internes · ${persona.orb_source === "soulscript_engine_v2" ? "orbes SOULSCRIPT" : "orbes provisoires"}</p>
   ${aspectRows ? `<table style="width:100%;border-collapse:collapse">${aspectRows}</table>` :
     '<p style="font-size:13px;color:#D7D0C4">Aucun aspect dans les orbes retenus.</p>'}`;
 }
