@@ -62,99 +62,63 @@ async function geocode(lieu) {
   return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon) };
 }
 
-// Une seule nouvelle tentative, uniquement pour les erreurs temporaires
-// (réseau, délai dépassé, 429, 5xx), dans un délai total partagé
-// entre la recherche du fuseau et la conversion de l'heure.
-const TIMEAPI_TOTAL_MS = 6000;
-const TIMEAPI_CALL_MS = 2500;
-const TIMEAPI_MIN_CALL_MS = 800;
+// Fuseau horaire résolu dans la fonction, sans service extérieur :
+// geo-tz (jeu de données complet, valable avant 1970) donne le fuseau IANA
+// des coordonnées, puis la base de fuseaux intégrée à Node convertit l'heure.
+const { find: findTimezones } = require("geo-tz/all");
 
-function retryAfterMs(res) {
-  const value = res.headers.get("retry-after");
-  if (!value) return 400;
-  const seconds = Number(value);
-  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
-  const date = Date.parse(value);
-  return Number.isNaN(date) ? Infinity : Math.max(0, date - Date.now());
+function tzOffsetMs(timeZone, utcMs) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone, hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit"
+  }).formatToParts(new Date(utcMs));
+  const v = Object.fromEntries(parts.map(p => [p.type, Number(p.value)]));
+  return Date.UTC(v.year, v.month - 1, v.day, v.hour, v.minute, v.second) - utcMs;
 }
 
-async function fetchTimeApi(url, options, deadline) {
-  let lastErr;
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    const remaining = deadline - Date.now();
-    if (remaining < TIMEAPI_MIN_CALL_MS) break;
-    let waitMs = 400;
-    try {
-      const res = await fetch(url, { ...options, signal: AbortSignal.timeout(Math.min(TIMEAPI_CALL_MS, remaining)) });
-      if (res.ok) return res;
-      lastErr = new Error(`HTTP ${res.status}`);
-      if (res.status !== 429 && res.status < 500) break;
-      waitMs = retryAfterMs(res);
-    } catch (err) {
-      lastErr = err;
-    }
-    if (attempt === 2) break;
-    if (deadline - Date.now() - waitMs < TIMEAPI_MIN_CALL_MS) break; // l'attente ne tient pas dans le délai
-    await new Promise(resolve => setTimeout(resolve, waitMs));
-  }
-  throw lastErr || new Error("délai dépassé");
+function localToUtc(timeZone, year, month, day, hour, minute) {
+  const wall = Date.UTC(year, month - 1, day, hour, minute);
+  const offsets = new Set([
+    tzOffsetMs(timeZone, wall - 36 * 3600e3),
+    tzOffsetMs(timeZone, wall),
+    tzOffsetMs(timeZone, wall + 36 * 3600e3)
+  ]);
+  const candidates = [...new Set([...offsets]
+    .map(off => wall - off)
+    .filter(t => t + tzOffsetMs(timeZone, t) === wall))];
+  if (candidates.length === 0) throw new Error("heure inexistante (passage à l'heure d'été)");
+  if (candidates.length > 1) throw new Error("heure ambiguë (retour à l'heure d'hiver)");
+  const d = new Date(candidates[0]);
+  return {
+    utcYear:  d.getUTCFullYear(),
+    utcMonth: d.getUTCMonth() + 1,
+    utcDay:   d.getUTCDate(),
+    utcHour:  d.getUTCHours(),
+    utcMin:   d.getUTCMinutes()
+  };
 }
 
 async function getTimezoneOffset(lat, lon, year, month, day, hour, minute) {
-  const deadline = Date.now() + TIMEAPI_TOTAL_MS;
+  // Pas d'estimation : une heure UTC fausse donnerait un thème faux.
+  let zones;
   try {
-    const tzUrl = `https://timeapi.io/api/timezone/coordinate?latitude=${lat}&longitude=${lon}`;
-    let tzRes;
-    try {
-      tzRes = await fetchTimeApi(tzUrl, {}, deadline);
-    } catch (err) {
-      throw new Error(`timeapi error: ${err.message}`);
-    }
-    const tzData = await tzRes.json();
-    const timezoneName = tzData.timeZone;
-
-    const convUrl = `https://timeapi.io/api/conversion/convertTimeZone`;
-    let convRes;
-    try {
-      convRes = await fetchTimeApi(convUrl, {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({
-          fromTimeZone: timezoneName,
-          dateTime: `${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")} ${String(hour).padStart(2,"0")}:${String(minute).padStart(2,"0")}:00`,
-          toTimeZone: "UTC",
-          dstAmbiguity: ""
-        })
-      }, deadline);
-    } catch (err) {
-      throw new Error(`conversion error: ${err.message}`);
-    }
-    const convData = await convRes.json();
-    const utcStr = convData?.conversionResult?.dateTime;
-    const match = typeof utcStr === "string" &&
-      /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,7}))?)?(Z|[+-]\d{2}:?\d{2})?$/.exec(utcStr);
-    if (!match || match[0] !== utcStr) throw new Error("conversion invalide");
-    const [, y, mo, d, h, m, sec, fraction, zone] = match;
-    const yNum = Number(y), monthNum = Number(mo), dayNum = Number(d);
-    const leap = yNum % 4 === 0 && (yNum % 100 !== 0 || yNum % 400 === 0);
-    const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    if (yNum < 1 || monthNum < 1 || monthNum > 12 || dayNum < 1 ||
-        dayNum > days[monthNum - 1] || Number(h) > 23 || Number(m) > 59 ||
-        Number(sec ?? 0) > 59) throw new Error("conversion invalide");
-    const milliseconds = (fraction ?? "").padEnd(3, "0").slice(0, 3);
-    const utcDate = new Date(`${y}-${mo}-${d}T${h}:${m}:${sec ?? "00"}.${milliseconds}${zone ?? "Z"}`);
-    if (Number.isNaN(utcDate.getTime())) throw new Error("conversion invalide");
-    return {
-      utcYear:  utcDate.getUTCFullYear(),
-      utcMonth: utcDate.getUTCMonth() + 1,
-      utcDay:   utcDate.getUTCDate(),
-      utcHour:  utcDate.getUTCHours(),
-      utcMin:   utcDate.getUTCMinutes()
-    };
-  } catch(err) {
-    // Pas d'estimation : une heure UTC fausse donnerait un thème faux.
-    console.error("Timezone API failed, chart not calculated:", err.message);
+    zones = findTimezones(lat, lon);
+  } catch (err) {
+    console.error("Timezone lookup failed, chart not calculated:", err.message);
     throw new Error("Fuseau horaire indisponible");
+  }
+  if (!Array.isArray(zones) || zones.length !== 1 || zones[0].startsWith("Etc/")) {
+    console.error("Timezone lookup not usable, chart not calculated:", JSON.stringify(zones));
+    throw new Error("Fuseau horaire indisponible");
+  }
+  try {
+    const utc = localToUtc(zones[0], year, month, day, hour, minute);
+    console.log("Timezone resolved:", zones[0]);
+    return utc;
+  } catch (err) {
+    console.error("Local time conversion failed, chart not calculated:", zones[0], err.message);
+    throw new Error("Heure de naissance non convertible");
   }
 }
 
@@ -311,10 +275,22 @@ exports.handler = async function(event) {
       return { statusCode: 400, body: JSON.stringify({ error: "Champs manquants" }) };
     }
 
-    const requestedPacks = body.packs ?? ["relationnel", "karma", "ombre", "mission", "sante"];
+    if (typeof date_naissance !== "string" || date_naissance.length !== 10 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date_naissance) ||
+        typeof heure_naissance !== "string" || heure_naissance.length !== 5 ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(heure_naissance)) {
+      return { statusCode: 400, body: JSON.stringify({ error: "Date ou heure de naissance invalide" }) };
+    }
 
     const [year, month, day] = date_naissance.split("-").map(Number);
     const [localHour, localMin] = heure_naissance.split(":").map(Number);
+    const checkDate = new Date(Date.UTC(year, month - 1, day));
+    if (checkDate.getUTCFullYear() !== year || checkDate.getUTCMonth() !== month - 1 ||
+        checkDate.getUTCDate() !== day) {
+      return { statusCode: 400, body: JSON.stringify({ error: "Date de naissance inexistante" }) };
+    }
+
+    const requestedPacks = body.packs ?? ["relationnel", "karma", "ombre", "mission", "sante"];
 
     const geo = await geocode(lieu_naissance);
     const { chart, utc } = await fetchNatalChart(year, month, day, localHour, localMin, geo.lat, geo.lon);
