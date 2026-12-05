@@ -290,6 +290,34 @@ function buildPersonaHTML(persona, spec) {
     '<p style="font-size:13px;color:#D7D0C4">Aucun aspect dans les orbes retenus.</p>'}`;
 }
 
+const NATAL_ASPECT_LABELS = {
+  Ascendant: "Ascendant", MC: "MC", ...PLANETS_FR, Vertex: "Vertex", Fortune: "Part de Fortune"
+};
+
+function buildNatalAspectsHTML(chart) {
+  const pStyle = "padding:7px 12px;font-size:13px;border-bottom:1px solid rgba(212,175,55,.07)";
+  const title = `<div style="font-size:9px;letter-spacing:5px;color:rgba(212,175,55,.4);text-transform:uppercase;margin-bottom:10px;">Aspects du Thème Natal${chart?.orb_source === "soulscript_engine_v2" ? " — Orbes SOULSCRIPT" : ""}</div>`;
+  const unavailable = `<div style="margin-bottom:28px;">${title}<p style="font-size:13px;color:#D7D0C4">Aspects du thème natal indisponibles pour ce dossier.</p></div>`;
+  if (!Array.isArray(chart?.aspects)) return unavailable;
+  const aspectRows = chart.aspects.slice(0, 150).map(a => {
+    if (!Array.isArray(a?.points) || a.points.length !== 2 ||
+        !a.points.every(k => typeof k === "string" && Object.hasOwn(NATAL_ASPECT_LABELS, k)) ||
+        typeof a.aspect !== "string" || !Object.hasOwn(PERSONA_ASPECTS, a.aspect) ||
+        !Number.isFinite(a.orb_deg) || a.orb_deg < 0 || a.orb_deg > 12) return "";
+    const arcmin = Math.round(a.orb_deg * 60);
+    const orb = `${Math.floor(arcmin / 60)}°${String(arcmin % 60).padStart(2,"0")}'`;
+    const [left, right] = a.points.map(k => NATAL_ASPECT_LABELS[k]);
+    return `<tr><td style="${pStyle};color:#D7D0C4">${left} · ${right}</td>
+      <td style="${pStyle};color:#D4AF37">${PERSONA_ASPECTS[a.aspect]}</td>
+      <td style="${pStyle};color:#B49E64">${orb}</td></tr>`;
+  }).join("");
+  if (chart.aspects.length && !aspectRows) return unavailable;
+  return `<div style="margin-bottom:28px;">${title}
+    ${aspectRows ? `<table style="width:100%;border-collapse:collapse;background:rgba(0,0,0,.15);">${aspectRows}</table>` :
+      '<p style="font-size:13px;color:#D7D0C4">Aucun aspect dans les orbes retenus.</p>'}
+  </div>`;
+}
+
 function personaSection(spec, personaHTML) {
   return `<div style="border-top:1px solid rgba(212,175,55,.12);padding-top:24px;margin-top:28px;">
     <h2 style="font-size:15px;letter-spacing:2px;color:#D4AF37;font-weight:normal;">${spec.title}</h2>
@@ -377,6 +405,7 @@ function buildMailHTML(nom, date_naissance, heure_naissance, lieu, geo, chart, a
     <div style="font-size:9px;letter-spacing:5px;color:rgba(212,175,55,.4);text-transform:uppercase;margin-bottom:10px;">Positions Planétaires — Whole Signs</div>
     <table style="width:100%;border-collapse:collapse;background:rgba(0,0,0,.15);">${rows}${extraRows}</table>
   </div>
+  ${buildNatalAspectsHTML(chart)}
   ${packsHTML}
   ${PERSONA_TRIO.map((spec, index) => personaSection(spec, personaHTML[index])).join("")}
   <div style="border-top:1px solid rgba(212,175,55,.08);padding-top:16px;text-align:center;margin-top:28px;">
