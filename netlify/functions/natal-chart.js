@@ -3,6 +3,8 @@
 // Appel API Railway (Swiss Ephemeris) + Envoi mail Resend
 // ═══════════════════════════════════════════════════════════════
 
+const { randomBytes } = require("node:crypto");
+
 const REPLIT_API = "https://astro-api-production-f446.up.railway.app";
 
 const SIGNS_FR = {
@@ -295,7 +297,13 @@ function personaSection(spec, personaHTML) {
   </div>`;
 }
 
-function buildMailHTML(nom, date_naissance, heure_naissance, lieu, geo, chart, asteroids, requestedPacks, personaHTML) {
+function escapeMailText(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+function buildMailHTML(nom, date_naissance, heure_naissance, lieu, geo, chart, asteroids, requestedPacks, personaHTML, email, dossierReference) {
   const asc = chart.ascendant;
   const mc  = chart.mc;
   const planetsOrder = ["Sun","Moon","Mercury","Venus","Mars","Jupiter","Saturn","Uranus","Neptune","Pluto","Chiron","NorthNode","Lilith"];
@@ -347,10 +355,12 @@ function buildMailHTML(nom, date_naissance, heure_naissance, lieu, geo, chart, a
   </div>
   <div style="margin-bottom:28px;padding:16px;background:rgba(212,175,55,.03);border-left:2px solid rgba(212,175,55,.25);">
     <table style="width:100%;border-collapse:collapse;">
-      <tr><td style="padding:3px 0;font-size:12px;color:rgba(212,175,55,.55);width:140px;">Nom</td><td style="font-size:13px;color:#D7D0C4;">${nom}</td></tr>
+      <tr><td style="padding:3px 0;font-size:12px;color:rgba(212,175,55,.55);width:140px;">N° de dossier</td><td style="font-size:13px;color:#D4AF37;">${dossierReference}</td></tr>
+      <tr><td style="padding:3px 0;font-size:12px;color:rgba(212,175,55,.55);">Adresse de livraison</td><td style="font-size:13px;color:#D7D0C4;overflow-wrap:anywhere;">${escapeMailText(email)}</td></tr>
+      <tr><td style="padding:3px 0;font-size:12px;color:rgba(212,175,55,.55);">Nom</td><td style="font-size:13px;color:#D7D0C4;">${escapeMailText(nom)}</td></tr>
       <tr><td style="padding:3px 0;font-size:12px;color:rgba(212,175,55,.55);">Date</td><td style="font-size:13px;color:#D7D0C4;">${date_naissance}</td></tr>
       <tr><td style="padding:3px 0;font-size:12px;color:rgba(212,175,55,.55);">Heure</td><td style="font-size:13px;color:#D7D0C4;">${heure_naissance}</td></tr>
-      <tr><td style="padding:3px 0;font-size:12px;color:rgba(212,175,55,.55);">Lieu</td><td style="font-size:13px;color:#D7D0C4;">${lieu}</td></tr>
+      <tr><td style="padding:3px 0;font-size:12px;color:rgba(212,175,55,.55);">Lieu</td><td style="font-size:13px;color:#D7D0C4;">${escapeMailText(lieu)}</td></tr>
       <tr><td style="padding:3px 0;font-size:12px;color:rgba(212,175,55,.55);">Coordonnées</td><td style="font-size:12px;color:rgba(215,208,196,.5);">${geo.lat.toFixed(4)}°N ${geo.lon.toFixed(4)}°E</td></tr>
     </table>
   </div>
@@ -389,6 +399,11 @@ exports.handler = async function(event) {
       return { statusCode: 400, body: JSON.stringify({ error: "Champs manquants" }) };
     }
 
+    const deliveryEmail = typeof email === "string" ? email.trim() : "";
+    if (deliveryEmail.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/u.test(deliveryEmail)) {
+      return { statusCode: 400, body: JSON.stringify({ error: "Adresse e-mail invalide" }) };
+    }
+
     if (typeof date_naissance !== "string" || date_naissance.length !== 10 ||
         !/^\d{4}-\d{2}-\d{2}$/.test(date_naissance) ||
         typeof heure_naissance !== "string" || heure_naissance.length !== 5 ||
@@ -412,7 +427,9 @@ exports.handler = async function(event) {
       fetchAsteroids(utc, geo.lat, geo.lon, requestedPacks),
       Promise.all(PERSONA_TRIO.map(spec => fetchPersona(utc, geo, spec)))
     ]);
-    const html = buildMailHTML(nom, date_naissance, heure_naissance, lieu_naissance, geo, chart, asteroids, requestedPacks, persona);
+    // Référence opaque pour le rapprochement manuel, jamais une preuve de paiement.
+    const dossierReference = `SS-${randomBytes(10).toString("hex").toUpperCase()}`;
+    const html = buildMailHTML(nom, date_naissance, heure_naissance, lieu_naissance, geo, chart, asteroids, requestedPacks, persona, deliveryEmail, dossierReference);
 
     const resendRes = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -420,7 +437,7 @@ exports.handler = async function(event) {
       body: JSON.stringify({
         from: "SOULSCRIPT <noreply@soulscript.pro>",
         to: ["soulscript.officiel@outlook.com"],
-        subject: `✦ SOULSCRIPT — Nouveau dossier : ${nom}`,
+        subject: `✦ SOULSCRIPT — Nouveau dossier : ${nom} [${dossierReference}]`,
         html
       })
     });
@@ -438,7 +455,7 @@ exports.handler = async function(event) {
     return {
       statusCode: 200,
       headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" },
-      body: JSON.stringify({ success: true, emailAccepted: true })
+      body: JSON.stringify({ success: true, emailAccepted: true, dossierReference })
     };
 
   } catch (err) {
