@@ -115,7 +115,7 @@ async function getTimezoneOffset(lat, lon, year, month, day, hour, minute) {
   try {
     const utc = localToUtc(zones[0], year, month, day, hour, minute);
     console.log("Timezone resolved:", zones[0]);
-    return utc;
+    return { ...utc, timezone: zones[0] };
   } catch (err) {
     console.error("Local time conversion failed, chart not calculated:", zones[0], err.message);
     throw new Error("Heure de naissance non convertible");
@@ -197,7 +197,100 @@ function buildPacksHTML(asteroids, requestedPacks) {
   </div>`;
 }
 
-function buildMailHTML(nom, date_naissance, heure_naissance, lieu, geo, chart, asteroids, requestedPacks) {
+const PERSONA_POINTS = {
+  Ascendant: "Ascendant", MC: "MC", ...PLANETS_FR, Psyche: "Psyché du Persona",
+  Vertex: "Vertex", Fortune: "Part de Fortune"
+};
+const PERSONA_ASPECTS = {
+  conjunction: "Conjonction", sextile: "Sextile", square: "Carré",
+  trine: "Trigone", opposition: "Opposition"
+};
+const PERSONA_TIMEOUT_MS = 4000;
+
+function personaPoint(value) {
+  return value && !value.error && Object.hasOwn(SIGNS_FR, value.sign) &&
+    Number.isInteger(value.degree) && value.degree >= 0 && value.degree <= 29 &&
+    Number.isInteger(value.minute) && value.minute >= 0 && value.minute <= 59 &&
+    Number.isInteger(value.house) && value.house >= 1 && value.house <= 12;
+}
+
+async function fetchPsychePersona(utc, geo) {
+  const requestDeadline = AbortSignal.timeout(PERSONA_TIMEOUT_MS);
+  try {
+    const birthUtc = new Date(Date.UTC(
+      utc.utcYear, utc.utcMonth - 1, utc.utcDay, utc.utcHour, utc.utcMin
+    )).toISOString();
+    const res = await fetch(`${REPLIT_API}/persona`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: requestDeadline,
+      body: JSON.stringify({ birth_utc: birthUtc, lat: geo.lat, lon: geo.lon, timezone: utc.timezone })
+    });
+    if (!res.ok) {
+      console.warn("Persona unavailable, HTTP status:", res.status);
+      return null;
+    }
+    const p = await res.json();
+    const html = p?.point?.id === 16 && p.timezone === utc.timezone ? buildPersonaHTML(p) : null;
+    if (!html) {
+      console.warn("Persona unavailable: incomplete response");
+      return null;
+    }
+    return html;
+  } catch {
+    // Don't log birth data or the provider's raw error/JSON.
+    console.warn(requestDeadline.aborted ? "Persona unavailable: timeout" : "Persona unavailable: request failed");
+    return null;
+  }
+}
+
+function buildPersonaHTML(persona) {
+  const c = persona?.chart;
+  const local = typeof persona?.instant_local === "string" &&
+    /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d):([0-5]\d)[+-](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.exec(persona.instant_local);
+  if (!local || persona.houses !== "whole_sign" ||
+      !Array.isArray(persona.internal_aspects) || !c?.planets) return null;
+  const [,y,m,d,h,mi,s] = local;
+  const wall = `${y}-${m}-${d}T${h}:${mi}:${s}.000Z`;
+  const wallDate = new Date(wall);
+  if (!Number.isFinite(wallDate.getTime()) || wallDate.toISOString() !== wall) return null;
+  const points = { Ascendant: c.ascendant, MC: c.mc, ...c.planets, Vertex: c.vertex, Fortune: c.fortune };
+  if (!Object.keys(PERSONA_POINTS).every(k => personaPoint(points[k]))) return null;
+
+  const pStyle = "padding:7px 12px;font-size:13px;border-bottom:1px solid rgba(212,175,55,.07)";
+  const rows = Object.entries(PERSONA_POINTS).map(([key, label]) => {
+    const p = points[key];
+    return `<tr><td style="${pStyle};color:#D7D0C4">${label}</td>
+      <td style="${pStyle};color:#D4AF37">${p.degree}°${String(p.minute).padStart(2,"0")}' ${SIGNS_FR[p.sign]}${p.retrograde === true ? " ℞" : ""}</td>
+      <td style="${pStyle};color:#B49E64">Maison ${p.house}</td></tr>`;
+  }).join("");
+  const aspectRows = persona.internal_aspects.slice(0, 150).map(a => {
+    if (!Array.isArray(a?.points) || a.points.length !== 2 ||
+        !a.points.every(k => Object.hasOwn(PERSONA_POINTS, k)) ||
+        !Object.hasOwn(PERSONA_ASPECTS, a.aspect) ||
+        !Number.isFinite(a.orb_deg) || a.orb_deg < 0 || a.orb_deg > 12) return "";
+    const arcmin = Math.round(a.orb_deg * 60);
+    const orb = `${Math.floor(arcmin / 60)}°${String(arcmin % 60).padStart(2,"0")}'`;
+    const [left, right] = a.points.map(k => PERSONA_POINTS[k]);
+    return `<tr><td style="${pStyle};color:#D7D0C4">${left} · ${right}</td>
+      <td style="${pStyle};color:#D4AF37">${PERSONA_ASPECTS[a.aspect]}</td>
+      <td style="${pStyle};color:#B49E64">${orb}</td></tr>`;
+  }).join("");
+  return `<p style="font-size:13px;color:#D7D0C4">${d}/${m}/${y} à ${h}:${mi}:${s} (heure locale du lieu de naissance) · Signes entiers</p>
+  <table style="width:100%;border-collapse:collapse">${rows}</table>
+  <p style="font-size:12px;color:#B49E64;margin-top:18px">Aspects internes · orbes provisoires</p>
+  ${aspectRows ? `<table style="width:100%;border-collapse:collapse">${aspectRows}</table>` :
+    '<p style="font-size:13px;color:#D7D0C4">Aucun aspect dans les orbes retenus.</p>'}`;
+}
+
+function personaSection(personaHTML) {
+  return `<div style="border-top:1px solid rgba(212,175,55,.12);padding-top:24px;margin-top:28px;">
+    <h2 style="font-size:15px;letter-spacing:2px;color:#D4AF37;font-weight:normal;">Persona de Psyché</h2>
+    ${personaHTML || '<p style="font-size:13px;color:#D7D0C4">Persona de Psyché indisponible pour ce dossier.</p>'}
+  </div>`;
+}
+
+function buildMailHTML(nom, date_naissance, heure_naissance, lieu, geo, chart, asteroids, requestedPacks, personaHTML) {
   const asc = chart.ascendant;
   const mc  = chart.mc;
   const planetsOrder = ["Sun","Moon","Mercury","Venus","Mars","Jupiter","Saturn","Uranus","Neptune","Pluto","Chiron","NorthNode","Lilith"];
@@ -270,6 +363,7 @@ function buildMailHTML(nom, date_naissance, heure_naissance, lieu, geo, chart, a
     <table style="width:100%;border-collapse:collapse;background:rgba(0,0,0,.15);">${rows}${extraRows}</table>
   </div>
   ${packsHTML}
+  ${personaSection(personaHTML)}
   <div style="border-top:1px solid rgba(212,175,55,.08);padding-top:16px;text-align:center;margin-top:28px;">
     <div style="font-size:10px;color:rgba(212,175,55,.25);letter-spacing:3px;text-transform:uppercase;">Swiss Ephemeris · Whole Signs · Tropical · Géocentrique</div>
     <div style="margin-top:6px;font-size:10px;color:rgba(215,208,196,.15);">Généré le ${new Date().toLocaleDateString("fr-FR")} à ${new Date().toLocaleTimeString("fr-FR")}</div>
@@ -309,8 +403,11 @@ exports.handler = async function(event) {
 
     const geo = await geocode(lieu_naissance);
     const { chart, utc } = await fetchNatalChart(year, month, day, localHour, localMin, geo.lat, geo.lon);
-    const asteroids = await fetchAsteroids(utc, geo.lat, geo.lon, requestedPacks);
-    const html = buildMailHTML(nom, date_naissance, heure_naissance, lieu_naissance, geo, chart, asteroids, requestedPacks);
+    const [asteroids, persona] = await Promise.all([
+      fetchAsteroids(utc, geo.lat, geo.lon, requestedPacks),
+      fetchPsychePersona(utc, geo)
+    ]);
+    const html = buildMailHTML(nom, date_naissance, heure_naissance, lieu_naissance, geo, chart, asteroids, requestedPacks, persona);
 
     const resendRes = await fetch("https://api.resend.com/emails", {
       method: "POST",
