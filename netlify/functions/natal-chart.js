@@ -83,8 +83,20 @@ async function getTimezoneOffset(lat, lon, year, month, day, hour, minute) {
     });
     if (!convRes.ok) throw new Error("conversion error");
     const convData = await convRes.json();
-    const utcStr = convData.conversionResult.dateTime;
-    const utcDate = new Date(utcStr);
+    const utcStr = convData?.conversionResult?.dateTime;
+    const match = typeof utcStr === "string" &&
+      /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,7}))?)?(Z|[+-]\d{2}:?\d{2})?$/.exec(utcStr);
+    if (!match || match[0] !== utcStr) throw new Error("conversion invalide");
+    const [, y, mo, d, h, m, sec, fraction, zone] = match;
+    const yNum = Number(y), monthNum = Number(mo), dayNum = Number(d);
+    const leap = yNum % 4 === 0 && (yNum % 100 !== 0 || yNum % 400 === 0);
+    const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if (yNum < 1 || monthNum < 1 || monthNum > 12 || dayNum < 1 ||
+        dayNum > days[monthNum - 1] || Number(h) > 23 || Number(m) > 59 ||
+        Number(sec ?? 0) > 59) throw new Error("conversion invalide");
+    const milliseconds = (fraction ?? "").padEnd(3, "0").slice(0, 3);
+    const utcDate = new Date(`${y}-${mo}-${d}T${h}:${m}:${sec ?? "00"}.${milliseconds}${zone ?? "Z"}`);
+    if (Number.isNaN(utcDate.getTime())) throw new Error("conversion invalide");
     return {
       utcYear:  utcDate.getUTCFullYear(),
       utcMonth: utcDate.getUTCMonth() + 1,
@@ -93,18 +105,9 @@ async function getTimezoneOffset(lat, lon, year, month, day, hour, minute) {
       utcMin:   utcDate.getUTCMinutes()
     };
   } catch(err) {
-    console.warn("Timezone API failed, using longitude estimate:", err.message);
-    const offsetHours = Math.round(lon / 15);
-    const utcDecimal = hour + minute / 60 - offsetHours;
-    const totalMin = Math.round(utcDecimal * 60);
-    const d = new Date(Date.UTC(year, month-1, day, 0, 0) + totalMin * 60000);
-    return {
-      utcYear:  d.getUTCFullYear(),
-      utcMonth: d.getUTCMonth() + 1,
-      utcDay:   d.getUTCDate(),
-      utcHour:  d.getUTCHours(),
-      utcMin:   d.getUTCMinutes()
-    };
+    // Pas d'estimation : une heure UTC fausse donnerait un thème faux.
+    console.error("Timezone API failed, chart not calculated:", err.message);
+    throw new Error("Fuseau horaire indisponible");
   }
 }
 
