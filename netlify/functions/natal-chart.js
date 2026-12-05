@@ -62,26 +62,73 @@ async function geocode(lieu) {
   return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon) };
 }
 
+// Une seule nouvelle tentative, uniquement pour les erreurs temporaires
+// (réseau, délai dépassé, 429, 5xx), dans un délai total partagé
+// entre la recherche du fuseau et la conversion de l'heure.
+const TIMEAPI_TOTAL_MS = 6000;
+const TIMEAPI_CALL_MS = 2500;
+const TIMEAPI_MIN_CALL_MS = 800;
+
+function retryAfterMs(res) {
+  const value = res.headers.get("retry-after");
+  if (!value) return 400;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const date = Date.parse(value);
+  return Number.isNaN(date) ? Infinity : Math.max(0, date - Date.now());
+}
+
+async function fetchTimeApi(url, options, deadline) {
+  let lastErr;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const remaining = deadline - Date.now();
+    if (remaining < TIMEAPI_MIN_CALL_MS) break;
+    let waitMs = 400;
+    try {
+      const res = await fetch(url, { ...options, signal: AbortSignal.timeout(Math.min(TIMEAPI_CALL_MS, remaining)) });
+      if (res.ok) return res;
+      lastErr = new Error(`HTTP ${res.status}`);
+      if (res.status !== 429 && res.status < 500) break;
+      waitMs = retryAfterMs(res);
+    } catch (err) {
+      lastErr = err;
+    }
+    if (attempt === 2) break;
+    if (deadline - Date.now() - waitMs < TIMEAPI_MIN_CALL_MS) break; // l'attente ne tient pas dans le délai
+    await new Promise(resolve => setTimeout(resolve, waitMs));
+  }
+  throw lastErr || new Error("délai dépassé");
+}
+
 async function getTimezoneOffset(lat, lon, year, month, day, hour, minute) {
+  const deadline = Date.now() + TIMEAPI_TOTAL_MS;
   try {
     const tzUrl = `https://timeapi.io/api/timezone/coordinate?latitude=${lat}&longitude=${lon}`;
-    const tzRes = await fetch(tzUrl);
-    if (!tzRes.ok) throw new Error("timeapi error");
+    let tzRes;
+    try {
+      tzRes = await fetchTimeApi(tzUrl, {}, deadline);
+    } catch (err) {
+      throw new Error(`timeapi error: ${err.message}`);
+    }
     const tzData = await tzRes.json();
     const timezoneName = tzData.timeZone;
 
     const convUrl = `https://timeapi.io/api/conversion/convertTimeZone`;
-    const convRes = await fetch(convUrl, {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({
-        fromTimeZone: timezoneName,
-        dateTime: `${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")} ${String(hour).padStart(2,"0")}:${String(minute).padStart(2,"0")}:00`,
-        toTimeZone: "UTC",
-        dstAmbiguity: ""
-      })
-    });
-    if (!convRes.ok) throw new Error("conversion error");
+    let convRes;
+    try {
+      convRes = await fetchTimeApi(convUrl, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          fromTimeZone: timezoneName,
+          dateTime: `${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")} ${String(hour).padStart(2,"0")}:${String(minute).padStart(2,"0")}:00`,
+          toTimeZone: "UTC",
+          dstAmbiguity: ""
+        })
+      }, deadline);
+    } catch (err) {
+      throw new Error(`conversion error: ${err.message}`);
+    }
     const convData = await convRes.json();
     const utcStr = convData?.conversionResult?.dateTime;
     const match = typeof utcStr === "string" &&
