@@ -227,8 +227,6 @@ async function fetchPersona(utc, geo, spec) {
       signal: requestDeadline,
       body: JSON.stringify({ birth_utc: birthUtc, lat: geo.lat, lon: geo.lon, timezone: utc.timezone, point_id: spec.id })
     });
-    // TEMPORARY: simulate a single failure on this unmerged preview.
-    if (spec.id === 433) return null;
     if (!res.ok) {
       console.warn("Persona unavailable", spec.id, "HTTP status:", res.status);
       return null;
