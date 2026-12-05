@@ -199,10 +199,12 @@ function buildPacksHTML(asteroids, requestedPacks) {
   </div>`;
 }
 
-const PERSONA_TRIO = [
+const PERSONA_SPECS = [
   { id: 16, key: "Psyche", label: "Psyché du Persona", title: "Persona de Psyché" },
   { id: 433, key: "Eros", label: "Éros du Persona", title: "Persona d’Éros" },
-  { id: 3, key: "Juno", label: "Junon du Persona", title: "Persona de Junon" }
+  { id: 3, key: "Juno", label: "Junon du Persona", title: "Persona de Junon" },
+  { id: 2060, key: "Chiron", label: "Chiron", title: "Persona de Chiron" },
+  { id: 408, key: "Fama", label: "Fama du Persona", title: "Persona de Fama" }
 ];
 const PERSONA_ASPECTS = {
   conjunction: "Conjonction", sextile: "Sextile", square: "Carré",
@@ -407,7 +409,7 @@ function buildMailHTML(nom, date_naissance, heure_naissance, lieu, geo, chart, a
   </div>
   ${buildNatalAspectsHTML(chart)}
   ${packsHTML}
-  ${PERSONA_TRIO.map((spec, index) => personaSection(spec, personaHTML[index])).join("")}
+  ${PERSONA_SPECS.map((spec, index) => personaSection(spec, personaHTML[index])).join("")}
   <div style="border-top:1px solid rgba(212,175,55,.08);padding-top:16px;text-align:center;margin-top:28px;">
     <div style="font-size:10px;color:rgba(212,175,55,.25);letter-spacing:3px;text-transform:uppercase;">Swiss Ephemeris · Whole Signs · Tropical · Géocentrique</div>
     <div style="margin-top:6px;font-size:10px;color:rgba(215,208,196,.15);">Généré le ${new Date().toLocaleDateString("fr-FR")} à ${new Date().toLocaleTimeString("fr-FR")}</div>
@@ -454,7 +456,7 @@ exports.handler = async function(event) {
     const { chart, utc } = await fetchNatalChart(year, month, day, localHour, localMin, geo.lat, geo.lon);
     const [asteroids, persona] = await Promise.all([
       fetchAsteroids(utc, geo.lat, geo.lon, requestedPacks),
-      Promise.all(PERSONA_TRIO.map(spec => fetchPersona(utc, geo, spec)))
+      Promise.all(PERSONA_SPECS.map(spec => fetchPersona(utc, geo, spec)))
     ]);
     // Référence opaque pour le rapprochement manuel, jamais une preuve de paiement.
     const dossierReference = `SS-${randomBytes(10).toString("hex").toUpperCase()}`;
