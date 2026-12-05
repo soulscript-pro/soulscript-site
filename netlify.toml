@@ -2,6 +2,10 @@
   functions = "netlify/functions"
   publish = "."
 
+[functions]
+  # Carte des fuseaux lue sur le disque par geo-tz au moment du calcul
+  included_files = ["node_modules/geo-tz/data/timezones.geojson.geo.dat"]
+
 [[redirects]]
   from = "/images/architecture.webp"
   to = "/architecture.webp"
