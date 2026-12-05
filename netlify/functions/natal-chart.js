@@ -17,11 +17,11 @@ const SIGNS_SYM = {
 const PLANETS_FR = {
   "Sun":"Soleil","Moon":"Lune","Mercury":"Mercure","Venus":"Vénus","Mars":"Mars",
   "Jupiter":"Jupiter","Saturn":"Saturne","Uranus":"Uranus","Neptune":"Neptune",
-  "Pluto":"Pluton","Chiron":"Chiron","NorthNode":"Nœud Nord"
+  "Pluto":"Pluton","Chiron":"Chiron","NorthNode":"Nœud Nord","Lilith":"Lilith"
 };
 const PLANETS_SYM = {
   "Sun":"☉","Moon":"☽","Mercury":"☿","Venus":"♀","Mars":"♂","Jupiter":"♃",
-  "Saturn":"♄","Uranus":"♅","Neptune":"♆","Pluto":"♇","Chiron":"⚷","NorthNode":"☊"
+  "Saturn":"♄","Uranus":"♅","Neptune":"♆","Pluto":"♇","Chiron":"⚷","NorthNode":"☊","Lilith":"⚸"
 };
 
 const PACK_META = {
@@ -200,11 +200,11 @@ function buildPacksHTML(asteroids, requestedPacks) {
 function buildMailHTML(nom, date_naissance, heure_naissance, lieu, geo, chart, asteroids, requestedPacks) {
   const asc = chart.ascendant;
   const mc  = chart.mc;
-  const planetsOrder = ["Sun","Moon","Mercury","Venus","Mars","Jupiter","Saturn","Uranus","Neptune","Pluto","Chiron","NorthNode"];
+  const planetsOrder = ["Sun","Moon","Mercury","Venus","Mars","Jupiter","Saturn","Uranus","Neptune","Pluto","Chiron","NorthNode","Lilith"];
 
   const rows = planetsOrder.map(key => {
     const p = chart.planets[key];
-    if (!p) return "";
+    if (!p || p.error) return "";
     const nameFR = PLANETS_FR[key] || key;
     const sym    = PLANETS_SYM[key] || "";
     const signFR = SIGNS_FR[p.sign] || p.sign;
@@ -213,6 +213,21 @@ function buildMailHTML(nom, date_naissance, heure_naissance, lieu, geo, chart, a
     return `<tr>
       <td style="padding:7px 12px;font-size:13px;color:#D7D0C4;border-bottom:1px solid rgba(212,175,55,.07);">${sym} ${nameFR}</td>
       <td style="padding:7px 12px;font-size:13px;color:#D4AF37;border-bottom:1px solid rgba(212,175,55,.07);">${p.degree}°${String(p.minute).padStart(2,"0")}' ${signSym} ${signFR}${retro}</td>
+      <td style="padding:7px 12px;font-size:12px;color:rgba(212,175,55,.55);border-bottom:1px solid rgba(212,175,55,.07);">Maison ${p.house}</td>
+    </tr>`;
+  }).join("");
+
+  const extraPoints = [
+    ["Vertex", "Vx", chart.vertex],
+    ["Part de Fortune", "⊗", chart.fortune]
+  ];
+  const extraRows = extraPoints.map(([nameFR, sym, p]) => {
+    if (!p || p.error) return "";
+    const signFR = SIGNS_FR[p.sign] || p.sign;
+    const signSym= SIGNS_SYM[p.sign] || "";
+    return `<tr>
+      <td style="padding:7px 12px;font-size:13px;color:#D7D0C4;border-bottom:1px solid rgba(212,175,55,.07);">${sym} ${nameFR}</td>
+      <td style="padding:7px 12px;font-size:13px;color:#D4AF37;border-bottom:1px solid rgba(212,175,55,.07);">${p.degree}°${String(p.minute).padStart(2,"0")}' ${signSym} ${signFR}</td>
       <td style="padding:7px 12px;font-size:12px;color:rgba(212,175,55,.55);border-bottom:1px solid rgba(212,175,55,.07);">Maison ${p.house}</td>
     </tr>`;
   }).join("");
@@ -252,7 +267,7 @@ function buildMailHTML(nom, date_naissance, heure_naissance, lieu, geo, chart, a
   </div>
   <div style="margin-bottom:28px;">
     <div style="font-size:9px;letter-spacing:5px;color:rgba(212,175,55,.4);text-transform:uppercase;margin-bottom:10px;">Positions Planétaires — Whole Signs</div>
-    <table style="width:100%;border-collapse:collapse;background:rgba(0,0,0,.15);">${rows}</table>
+    <table style="width:100%;border-collapse:collapse;background:rgba(0,0,0,.15);">${rows}${extraRows}</table>
   </div>
   ${packsHTML}
   <div style="border-top:1px solid rgba(212,175,55,.08);padding-top:16px;text-align:center;margin-top:28px;">
