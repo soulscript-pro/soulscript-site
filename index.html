@@ -244,6 +244,10 @@ a.contact-submit,a.contact-submit:visited,a.contact-submit span{text-decoration:
 .guarantee-item{font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;color:rgba(212,175,55,.7);text-transform:uppercase;display:flex;align-items:center;gap:9px;}
 .guarantee-item::before{content:'✦';color:var(--gold-b);font-size:8px;flex-shrink:0;}
 .form-legal{font-family:'Cormorant Garamond',serif;font-size:11px;font-style:italic;color:rgba(215,208,196,.25);text-align:center;line-height:1.9;}
+.form-legal-link{font-size:16px;margin:0 0 12px;}
+.form-legal-link a{color:var(--gold-pale);text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px;}
+#confidentialite-dossier{scroll-margin-top:90px;}
+#confidentialite-dossier .footer-legal-text{color:#d7d0c4;font-size:16px;}
 
 /* ─────────────────────────────────────
    SECTION CONTACT — ANISSA
@@ -1593,7 +1597,7 @@ footer{background:#000;border-top:1px solid rgba(212,175,55,.1);padding:72px 24p
       <div class="cff-corner cff-bl"></div><div class="cff-corner cff-br"></div>
       <p class="conf-final-title">Votre Dossier est Désormais Entre Nos Mains</p>
       <p class="conf-final-body">Votre lecture a été placée dans la file de rédaction.<br>Vous recevrez un e-mail de confirmation dans quelques instants.<br>Votre dossier SOULSCRIPT vous sera envoyé sous 24 à 72 heures.</p>
-      <p class="conf-final-note">Chaque dossier est rédigé individuellement.<br>Aucune génération automatique.</p>
+      <p class="conf-final-note">Chaque dossier est relu et validé par Anissa.<br>Aucun dossier n’est envoyé automatiquement.</p>
     </div>
     <button class="conf-back-btn" id="cl-back" onclick="closeConfirmation()">
       <span>Retour à l'Accueil</span>
@@ -1948,9 +1952,9 @@ footer{background:#000;border-top:1px solid rgba(212,175,55,.1);padding:72px 24p
       <p>Une seule lecture.</p>
     </div>
     <div class="invest-details">
-      <p>Enti&#232;rement r&#233;dig&#233;e par Anissa.</p>
-      <p>Aucune automatisation.</p>
-      <p>Aucune g&#233;n&#233;ration instantan&#233;e.</p>
+      <p>Un outil d’intelligence artificielle aide Anissa à préparer une première version du texte.</p>
+      <p>Elle choisit le fil de votre lecture, vérifie qu’il s’appuie sur votre thème et retravaille le texte avant de vous l’envoyer.</p>
+      <p>Aucun dossier n’est envoyé automatiquement.</p>
       <p>Aucun rapport standardis&#233;.</p>
     </div>
     <p class="receive-narrative-sub">Livraison priv&#233;e par e-mail sous 24 &#224; 72 heures.</p>
@@ -2052,11 +2056,10 @@ footer{background:#000;border-top:1px solid rgba(212,175,55,.1);padding:72px 24p
       <div class="guarantee-item">Paiement sécurisé</div>
       <div class="guarantee-item">Livraison priv&#233;e par e-mail sous 24 &#224; 72h</div>
       <div class="guarantee-item">Rapport PDF complet</div>
-      <div class="guarantee-item">Données strictement confidentielles</div>
     </div>
+    <p class="form-legal form-legal-link"><a href="#confidentialite-dossier">Confidentialité et usage de l’IA</a></p>
     <button class="form-submit" type="button" onclick="openStripe(event)"><span>R&#233;v&#233;ler Mon Dossier</span><span class="arr">→</span></button>
     <p id="dossier-payment-status" role="status" aria-live="polite" style="color:#E8CC7A;text-align:center;line-height:1.55"></p>
-    <p class="form-legal">Vos informations sont utilisées exclusivement pour l'élaboration de votre lecture.<br>Aucune donnée n'est partagée ou revendue.</p>
   </form>
 </div>
 
@@ -2147,6 +2150,12 @@ footer{background:#000;border-top:1px solid rgba(212,175,55,.1);padding:72px 24p
         dispens&#233;e de TVA — Art.&nbsp;293&nbsp;B du CGI.
       </p>
 
+      <div class="footer-legal-rule"></div>
+      <section id="confidentialite-dossier" aria-labelledby="titre-confidentialite-dossier">
+        <h2 class="footer-legal-title" id="titre-confidentialite-dossier">Confidentialité et usage de l’IA</h2>
+        <p class="footer-legal-text">Pour préparer le premier texte de votre dossier, Anissa transmet à Claude, le service d’intelligence artificielle d’Anthropic, uniquement les placements et les aspects astrologiques utiles au fil de votre lecture. Elle ne lui transmet ni le thème complet, ni votre nom, ni votre adresse e-mail, ni la date, l’heure ou le lieu de votre naissance.</p>
+        <p class="footer-legal-text">Ces éléments servent à préparer le texte. Anissa le vérifie et le retravaille avant l’envoi. Pour toute question sur vos données : <a class="footer-legal-link" href="mailto:soulscript.officiel@outlook.com">soulscript.officiel@outlook.com</a>.</p>
+      </section>
       <div class="footer-legal-rule"></div>
       <p class="footer-copy">&copy; 2026 SOULSCRIPT — Tous droits r&#233;serv&#233;s</p>
     </div>
