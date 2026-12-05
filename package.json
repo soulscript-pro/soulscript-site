@@ -1,0 +1,7 @@
+{
+  "name": "soulscript-site",
+  "private": true,
+  "dependencies": {
+    "geo-tz": "8.1.11"
+  }
+}

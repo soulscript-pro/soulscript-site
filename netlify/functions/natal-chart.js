@@ -62,49 +62,63 @@ async function geocode(lieu) {
   return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon) };
 }
 
-async function getTimezoneOffset(lat, lon, year, month, day, hour, minute) {
-  try {
-    const tzUrl = `https://timeapi.io/api/timezone/coordinate?latitude=${lat}&longitude=${lon}`;
-    const tzRes = await fetch(tzUrl);
-    if (!tzRes.ok) throw new Error("timeapi error");
-    const tzData = await tzRes.json();
-    const timezoneName = tzData.timeZone;
+// Fuseau horaire résolu dans la fonction, sans service extérieur :
+// geo-tz (jeu de données complet, valable avant 1970) donne le fuseau IANA
+// des coordonnées, puis la base de fuseaux intégrée à Node convertit l'heure.
+const { find: findTimezones } = require("geo-tz/all");
 
-    const convUrl = `https://timeapi.io/api/conversion/convertTimeZone`;
-    const convRes = await fetch(convUrl, {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({
-        fromTimeZone: timezoneName,
-        dateTime: `${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")} ${String(hour).padStart(2,"0")}:${String(minute).padStart(2,"0")}:00`,
-        toTimeZone: "UTC",
-        dstAmbiguity: ""
-      })
-    });
-    if (!convRes.ok) throw new Error("conversion error");
-    const convData = await convRes.json();
-    const utcStr = convData.conversionResult.dateTime;
-    const utcDate = new Date(utcStr);
-    return {
-      utcYear:  utcDate.getUTCFullYear(),
-      utcMonth: utcDate.getUTCMonth() + 1,
-      utcDay:   utcDate.getUTCDate(),
-      utcHour:  utcDate.getUTCHours(),
-      utcMin:   utcDate.getUTCMinutes()
-    };
-  } catch(err) {
-    console.warn("Timezone API failed, using longitude estimate:", err.message);
-    const offsetHours = Math.round(lon / 15);
-    const utcDecimal = hour + minute / 60 - offsetHours;
-    const totalMin = Math.round(utcDecimal * 60);
-    const d = new Date(Date.UTC(year, month-1, day, 0, 0) + totalMin * 60000);
-    return {
-      utcYear:  d.getUTCFullYear(),
-      utcMonth: d.getUTCMonth() + 1,
-      utcDay:   d.getUTCDate(),
-      utcHour:  d.getUTCHours(),
-      utcMin:   d.getUTCMinutes()
-    };
+function tzOffsetMs(timeZone, utcMs) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone, hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit"
+  }).formatToParts(new Date(utcMs));
+  const v = Object.fromEntries(parts.map(p => [p.type, Number(p.value)]));
+  return Date.UTC(v.year, v.month - 1, v.day, v.hour, v.minute, v.second) - utcMs;
+}
+
+function localToUtc(timeZone, year, month, day, hour, minute) {
+  const wall = Date.UTC(year, month - 1, day, hour, minute);
+  const offsets = new Set([
+    tzOffsetMs(timeZone, wall - 36 * 3600e3),
+    tzOffsetMs(timeZone, wall),
+    tzOffsetMs(timeZone, wall + 36 * 3600e3)
+  ]);
+  const candidates = [...new Set([...offsets]
+    .map(off => wall - off)
+    .filter(t => t + tzOffsetMs(timeZone, t) === wall))];
+  if (candidates.length === 0) throw new Error("heure inexistante (passage à l'heure d'été)");
+  if (candidates.length > 1) throw new Error("heure ambiguë (retour à l'heure d'hiver)");
+  const d = new Date(candidates[0]);
+  return {
+    utcYear:  d.getUTCFullYear(),
+    utcMonth: d.getUTCMonth() + 1,
+    utcDay:   d.getUTCDate(),
+    utcHour:  d.getUTCHours(),
+    utcMin:   d.getUTCMinutes()
+  };
+}
+
+async function getTimezoneOffset(lat, lon, year, month, day, hour, minute) {
+  // Pas d'estimation : une heure UTC fausse donnerait un thème faux.
+  let zones;
+  try {
+    zones = findTimezones(lat, lon);
+  } catch (err) {
+    console.error("Timezone lookup failed, chart not calculated:", err.message);
+    throw new Error("Fuseau horaire indisponible");
+  }
+  if (!Array.isArray(zones) || zones.length !== 1 || zones[0].startsWith("Etc/")) {
+    console.error("Timezone lookup not usable, chart not calculated:", JSON.stringify(zones));
+    throw new Error("Fuseau horaire indisponible");
+  }
+  try {
+    const utc = localToUtc(zones[0], year, month, day, hour, minute);
+    console.log("Timezone resolved:", zones[0]);
+    return utc;
+  } catch (err) {
+    console.error("Local time conversion failed, chart not calculated:", zones[0], err.message);
+    throw new Error("Heure de naissance non convertible");
   }
 }
 
@@ -261,10 +275,22 @@ exports.handler = async function(event) {
       return { statusCode: 400, body: JSON.stringify({ error: "Champs manquants" }) };
     }
 
-    const requestedPacks = body.packs ?? ["relationnel", "karma", "ombre", "mission", "sante"];
+    if (typeof date_naissance !== "string" || date_naissance.length !== 10 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date_naissance) ||
+        typeof heure_naissance !== "string" || heure_naissance.length !== 5 ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(heure_naissance)) {
+      return { statusCode: 400, body: JSON.stringify({ error: "Date ou heure de naissance invalide" }) };
+    }
 
     const [year, month, day] = date_naissance.split("-").map(Number);
     const [localHour, localMin] = heure_naissance.split(":").map(Number);
+    const checkDate = new Date(Date.UTC(year, month - 1, day));
+    if (checkDate.getUTCFullYear() !== year || checkDate.getUTCMonth() !== month - 1 ||
+        checkDate.getUTCDate() !== day) {
+      return { statusCode: 400, body: JSON.stringify({ error: "Date de naissance inexistante" }) };
+    }
+
+    const requestedPacks = body.packs ?? ["relationnel", "karma", "ombre", "mission", "sante"];
 
     const geo = await geocode(lieu_naissance);
     const { chart, utc } = await fetchNatalChart(year, month, day, localHour, localMin, geo.lat, geo.lon);
