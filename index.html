@@ -2401,7 +2401,7 @@ async function openStripe(e) {
     if (typeof result.dossierReference !== 'string' || result.dossierReference.length !== 23 || !/^SS-[0-9A-F]{20}$/.test(result.dossierReference)) {
       throw new Error('Numéro de dossier indisponible');
     }
-    const paymentLink = new URL('https://buy.stripe.com/8x2dR80sM7RXdlB2WT5AQ00');
+    const paymentLink = new URL('https://buy.stripe.com/fZueVc2AU2xD6XdgNJ5AQ01');
     paymentLink.searchParams.set('client_reference_id', result.dossierReference);
     window.location.assign(paymentLink.toString());
   } catch {
