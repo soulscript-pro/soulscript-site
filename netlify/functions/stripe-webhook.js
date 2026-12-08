@@ -99,13 +99,13 @@ function buildEmailHtml({ greeting, productLabel, amountLabel, orderDate }) {
 
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#060402" style="background-color:#060402;">
     <tr>
-      <td align="center" style="padding:32px 16px;">
+      <td align="center" style="padding:20px 10px;">
 
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
 
           <!-- En-tête -->
           <tr>
-            <td align="center" style="padding:16px 0 28px 0;">
+            <td align="center" style="padding:10px 0 18px 0;">
               <div style="font-family:Georgia,'Times New Roman',serif; font-size:26px; letter-spacing:10px; color:#E8CC7A; text-transform:uppercase;">
                 SOULSCRIPT
               </div>
@@ -124,7 +124,7 @@ function buildEmailHtml({ greeting, productLabel, amountLabel, orderDate }) {
 
           <!-- Corps -->
           <tr>
-            <td style="padding:36px 24px 8px 24px;">
+            <td style="padding:22px 18px 6px 18px;">
               <div style="font-family:Georgia,'Times New Roman',serif; font-size:24px; line-height:1.35; color:#f0e8d8; letter-spacing:1px;">
                 Les Archives se sont ouvertes pour vous.
               </div>
@@ -132,33 +132,25 @@ function buildEmailHtml({ greeting, productLabel, amountLabel, orderDate }) {
           </tr>
 
           <tr>
-            <td style="padding:24px 24px 0 24px;">
+            <td style="padding:13px 18px 0 18px;">
               <div style="font-family:Georgia,'Times New Roman',serif; font-size:17px; line-height:1.7; color:#C89B5B;">
                 ${escapeHtml(greeting)}
               </div>
 
-              <div style="font-family:Georgia,'Times New Roman',serif; font-size:16px; line-height:1.8; color:#d8d0c0; padding-top:18px;">
-                Votre commande a bien été reçue.
-              </div>
-
-              <div style="font-family:Georgia,'Times New Roman',serif; font-size:16px; line-height:1.8; color:#d8d0c0; padding-top:18px;">
-                Quelque part dans les Archives, votre lecture <span style="color:#E8CC7A;">SOULSCRIPT</span> est désormais en préparation.
-              </div>
-
-              <div style="font-family:Georgia,'Times New Roman',serif; font-size:16px; line-height:1.8; color:#d8d0c0; padding-top:18px;">
-                Votre histoire, vos structures invisibles, vos fractures, vos liens et les cycles qui traversent votre trajectoire vont être étudiés avec attention et précision.
+              <div style="font-family:Georgia,'Times New Roman',serif; font-size:16px; line-height:1.65; color:#d8d0c0; padding-top:10px;">
+                Votre commande est confirmée. Dans les Archives, votre lecture <span style="color:#E8CC7A;">SOULSCRIPT</span> est en préparation.
               </div>
             </td>
           </tr>
 
-          <!-- Encadré 72 heures -->
+          <!-- Délai de livraison -->
           <tr>
-            <td style="padding:28px 24px 0 24px;">
+            <td style="padding:16px 18px 0 18px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #3a2f1e; background-color:#0c0805;">
                 <tr>
-                  <td style="padding:20px 22px;">
+                  <td style="padding:12px 14px;">
                     <div style="font-family:Georgia,'Times New Roman',serif; font-size:16px; line-height:1.7; color:#e8e0d0;">
-                      Votre lecture personnalisée vous sera transmise par e-mail sous <span style="color:#E8CC7A;">72&nbsp;heures</span>.
+                      Votre lecture personnalisée vous sera transmise par e-mail sous <span style="color:#E8CC7A;">5&nbsp;jours ouvrés</span>.
                     </div>
                   </td>
                 </tr>
@@ -166,22 +158,13 @@ function buildEmailHtml({ greeting, productLabel, amountLabel, orderDate }) {
             </td>
           </tr>
 
-          <tr>
-            <td style="padding:26px 24px 0 24px;">
-              <div style="font-family:Georgia,'Times New Roman',serif; font-size:16px; line-height:1.8; color:#d8d0c0;">
-                D'ici là, vous n'avez rien à faire.<br>
-                Les Archives sont déjà au travail.
-              </div>
-            </td>
-          </tr>
-
           <!-- Récapitulatif -->
           <tr>
-            <td style="padding:32px 24px 0 24px;">
+            <td style="padding:12px 18px 0 18px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #3a2f1e; background-color:#0c0805;">
                 <tr>
-                  <td style="padding:20px 22px;">
-                    <div style="font-family:Georgia,'Times New Roman',serif; font-size:12px; letter-spacing:3px; color:#8a7a5f; text-transform:uppercase; padding-bottom:12px;">
+                  <td style="padding:12px 14px;">
+                    <div style="font-family:Georgia,'Times New Roman',serif; font-size:12px; letter-spacing:3px; color:#8a7a5f; text-transform:uppercase; padding-bottom:7px;">
                       Récapitulatif
                     </div>
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -200,27 +183,21 @@ function buildEmailHtml({ greeting, productLabel, amountLabel, orderDate }) {
 
           <!-- Signature -->
           <tr>
-            <td align="center" style="padding:40px 24px 0 24px;">
+            <td align="center" style="padding:15px 18px 0 18px;">
               <div style="font-family:Georgia,'Times New Roman',serif; font-size:16px; line-height:1.7; color:#C89B5B; font-style:italic;">
                 Merci de votre confiance.
-              </div>
-              <div style="font-family:Georgia,'Times New Roman',serif; font-size:14px; letter-spacing:3px; color:#E8CC7A; text-transform:uppercase; padding-top:18px;">
-                SOULSCRIPT
-              </div>
-              <div style="font-family:Georgia,'Times New Roman',serif; font-size:11px; letter-spacing:2px; color:#8a7a5f; text-transform:uppercase; padding-top:6px;">
-                Les Archives de votre âme
               </div>
             </td>
           </tr>
 
           <!-- Pied de page -->
           <tr>
-            <td style="padding:40px 8px 0 8px;">
+            <td style="padding:15px 8px 0 8px;">
               <div style="height:1px; background-color:#3a2f1e; line-height:1px; font-size:1px;">&nbsp;</div>
             </td>
           </tr>
           <tr>
-            <td align="center" style="padding:22px 24px 30px 24px;">
+            <td align="center" style="padding:12px 15px 14px 15px;">
               <div style="font-family:Georgia,'Times New Roman',serif; font-size:12px; line-height:1.8; color:#6a5f4a;">
                 Une question ? Contactez-nous :
                 <a href="mailto:soulscript.officiel@outlook.com" style="color:#C89B5B; text-decoration:none;">soulscript.officiel@outlook.com</a>
